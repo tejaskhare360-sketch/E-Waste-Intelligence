@@ -1,21 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 
-const API_BASE = 'http://127.0.0.1:5001'
+// Local development uses localhost.
+// Vercel will use the Render URL through its environment variable.
+const API_BASE = (
+  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:5001'
+).replace(/\/$/, '')
+
 const REFRESH_MS = 5000
-const REQUEST_TIMEOUT_MS = 4000
+const REQUEST_TIMEOUT_MS = 20000
 const TABLE_LIMIT = 50
 
 const CATEGORIES = [
-  { name: 'Battery', bin: 'Bin 1', icon: 'battery' },
-  { name: 'Cable', bin: 'Bin 2', icon: 'cable' },
-  { name: 'Keyboard', bin: 'Bin 3', icon: 'keyboard' },
-  { name: 'Laptop', bin: 'Bin 4', icon: 'laptop' },
-  { name: 'Mobile', bin: 'Bin 5', icon: 'mobile' },
-  { name: 'Mouse', bin: 'Bin 6', icon: 'mouse' },
-  { name: 'PCB', bin: 'Bin 7', icon: 'pcb' },
+  { name: 'Battery', bin: 'Mapping pending', icon: 'battery' },
+  { name: 'Cable', bin: 'Mapping pending', icon: 'cable' },
+  { name: 'Keyboard', bin: 'Mapping pending', icon: 'keyboard' },
+  { name: 'Laptop', bin: 'Mapping pending', icon: 'laptop' },
+  { name: 'Mobile', bin: 'Mapping pending', icon: 'mobile' },
+  { name: 'Mouse', bin: 'Mapping pending', icon: 'mouse' },
+  { name: 'PCB', bin: 'Mapping pending', icon: 'pcb' },
 ]
-const CATEGORY_BY_KEY = Object.fromEntries(CATEGORIES.map((c) => [c.name.toLowerCase(), c]))
+
+const CATEGORY_BY_KEY = Object.fromEntries(
+  CATEGORIES.map((c) => [c.name.toLowerCase(), c])
+)
 
 const ICONS = {
   overview: 'M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z',
@@ -72,6 +80,7 @@ const parseDate = (v) => {
 
 const formatDate = (v) => {
   const d = parseDate(v)
+
   if (d) {
     return d.toLocaleString(undefined, {
       day: '2-digit',
@@ -81,16 +90,26 @@ const formatDate = (v) => {
       second: '2-digit',
     })
   }
+
   return v ? String(v) : '—'
 }
 
 async function fetchJson(path, signal) {
-  const res = await fetch(`${API_BASE}${path}`, { signal, headers: { Accept: 'application/json' } })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const res = await fetch(`${API_BASE}${path}`, {
+    signal,
+    headers: {
+      Accept: 'application/json',
+    },
+  })
+
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`)
+  }
+
   return res.json()
 }
 
-/* ---------- Layout ---------- */
+/* ---------- Navigation ---------- */
 
 const NAV = [
   { id: 'overview', label: 'Overview', icon: 'overview' },
@@ -104,12 +123,16 @@ function Sidebar({ active, onSelect }) {
   return (
     <aside className="sidebar">
       <div className="brand">
-        <span className="brand-mark"><Icon name="recycle" size={20} /></span>
+        <span className="brand-mark">
+          <Icon name="recycle" size={20} />
+        </span>
+
         <div>
           <div className="brand-name">E-Waste Intelligence</div>
           <div className="brand-label">OPERATIONS PLATFORM</div>
         </div>
       </div>
+
       <nav className="nav" aria-label="Sections">
         {NAV.map((item) => (
           <a
@@ -123,33 +146,60 @@ function Sidebar({ active, onSelect }) {
             <span>{item.label}</span>
           </a>
         ))}
+
         <span className="nav-item disabled" aria-disabled="true">
           <Icon name="settings" />
           <span>Settings</span>
           <em className="nav-soon">Soon</em>
         </span>
       </nav>
-      <div className="sidebar-foot">Sorting hardware: simulated</div>
+
+      <div className="sidebar-foot">
+        Hardware integration pending
+      </div>
     </aside>
   )
 }
 
-function Header({ connection, updated, refreshing, onRefresh, theme, onToggleTheme }) {
-  const labels = { online: 'Backend online', offline: 'Backend offline', unknown: 'Backend unverified', checking: 'Connecting…' }
+/* ---------- Header ---------- */
+
+function Header({
+  connection,
+  updated,
+  refreshing,
+  onRefresh,
+  theme,
+  onToggleTheme,
+}) {
+  const labels = {
+    online: 'Backend online',
+    offline: 'Backend offline',
+    unknown: 'Backend unverified',
+    checking: 'Connecting…',
+  }
+
   return (
     <header className="page-header">
       <div>
         <h1 className="page-title">Overview</h1>
-        <p className="page-sub">Monitor and manage e-waste processing operations.</p>
+        <p className="page-sub">
+          Monitor and manage e-waste processing operations.
+        </p>
       </div>
+
       <div className="header-right">
         <span className={`conn conn--${connection}`} role="status">
           <span className="conn-dot" />
           {labels[connection]}
         </span>
+
         <span className="updated">
-          Last updated <strong>{updated ? updated.toLocaleTimeString() : '—'}</strong>
+          Last updated{' '}
+          <strong>
+            {updated ? updated.toLocaleTimeString() : '—'}
+          </strong>
         </span>
+
         <button
           type="button"
           className="btn theme-toggle"
@@ -159,7 +209,13 @@ function Header({ connection, updated, refreshing, onRefresh, theme, onToggleThe
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />
           {theme === 'dark' ? 'Light' : 'Dark'}
         </button>
-        <button type="button" className={`btn${refreshing ? ' spinning' : ''}`} onClick={onRefresh} disabled={refreshing}>
+
+        <button
+          type="button"
+          className={`btn${refreshing ? ' spinning' : ''}`}
+          onClick={onRefresh}
+          disabled={refreshing}
+        >
           <Icon name="refresh" size={15} />
           Refresh
         </button>
@@ -168,14 +224,22 @@ function Header({ connection, updated, refreshing, onRefresh, theme, onToggleThe
   )
 }
 
+/* ---------- KPI Cards ---------- */
+
 function KpiCard({ icon, label, value, desc, loading }) {
   return (
     <article className="kpi">
       <div className="kpi-top">
         <span className="kpi-label">{label}</span>
-        <span className="kpi-icon"><Icon name={icon} size={16} /></span>
+        <span className="kpi-icon">
+          <Icon name={icon} size={16} />
+        </span>
       </div>
-      <div className={`kpi-value${loading ? ' skeleton' : ''}`}>{loading ? '\u00a0' : value}</div>
+
+      <div className={`kpi-value${loading ? ' skeleton' : ''}`}>
+        {loading ? '\u00a0' : value}
+      </div>
+
       <p className="kpi-desc">{desc}</p>
     </article>
   )
@@ -189,42 +253,74 @@ function InventorySection({ rows, total, max, loading, failed }) {
       <div className="panel-head">
         <div>
           <h2 className="panel-title">Inventory</h2>
-          <p className="panel-sub">Current stock across all seven sorting categories.</p>
+          <p className="panel-sub">
+            Current stock across all seven sorting categories.
+          </p>
         </div>
+
         <span className="chip">{total} items total</span>
       </div>
+
       {failed && !rows.some((r) => r.quantity > 0) ? (
-        <div className="empty">Inventory data is unavailable. Check that the backend is running.</div>
+        <div className="empty">
+          Inventory data is unavailable. Check the backend connection.
+        </div>
       ) : (
         <div className="inv-layout">
           <div className="tile-grid">
             {rows.map((r) => (
               <div className="tile" key={r.name}>
                 <div className="tile-top">
-                  <span className="tile-icon"><Icon name={r.icon} size={17} /></span>
-                  <span className="tile-bin">{r.bin}</span>
+                  <span className="tile-icon">
+                    <Icon name={r.icon} size={17} />
+                  </span>
+
+                  <span className="tile-bin">Category</span>
                 </div>
+
                 <div className="tile-name">{r.name}</div>
-                <div className={`tile-qty${loading ? ' skeleton' : ''}${r.quantity === 0 ? ' zero' : ''}`}>
+
+                <div
+                  className={`tile-qty${loading ? ' skeleton' : ''}${r.quantity === 0 ? ' zero' : ''}`}
+                >
                   {loading ? '\u00a0' : r.quantity}
                 </div>
+
                 <div className="meter" aria-hidden="true">
-                  <div className="meter-fill" style={{ width: `${max ? (r.quantity / max) * 100 : 0}%` }} />
+                  <div
+                    className="meter-fill"
+                    style={{
+                      width: `${max ? (r.quantity / max) * 100 : 0}%`,
+                    }}
+                  />
                 </div>
               </div>
             ))}
           </div>
+
           <div className="dist">
             <h3 className="dist-title">Distribution</h3>
+
             {rows.map((r) => {
-              const share = total ? (r.quantity / total) * 100 : 0
+              const share = total
+                ? (r.quantity / total) * 100
+                : 0
+
               return (
                 <div className="dist-row" key={r.name}>
                   <span className="dist-name">{r.name}</span>
+
                   <div className="dist-track">
-                    <div className="dist-fill" style={{ width: `${share}%` }} />
+                    <div
+                      className="dist-fill"
+                      style={{ width: `${share}%` }}
+                    />
                   </div>
-                  <span className="dist-val">{r.quantity}<small>{share.toFixed(0)}%</small></span>
+
+                  <span className="dist-val">
+                    {r.quantity}
+                    <small>{share.toFixed(0)}%</small>
+                  </span>
                 </div>
               )
             })}
@@ -235,12 +331,23 @@ function InventorySection({ rows, total, max, loading, failed }) {
   )
 }
 
-/* ---------- Sorting activity ---------- */
+/* ---------- Sorting Activity ---------- */
 
 function ConfidenceBadge({ value }) {
-  if (value === null) return <span className="muted">—</span>
-  const tone = value >= 90 ? 'high' : value >= 75 ? 'mid' : 'low'
-  return <span className={`conf conf--${tone}`}>{value.toFixed(1)}%</span>
+  if (value === null) {
+    return <span className="muted">—</span>
+  }
+
+  const tone =
+    value >= 90 ? 'high' :
+    value >= 75 ? 'mid' :
+    'low'
+
+  return (
+    <span className={`conf conf--${tone}`}>
+      {value.toFixed(1)}%
+    </span>
+  )
 }
 
 function ActivityTable({ events, loading, failed }) {
@@ -249,10 +356,23 @@ function ActivityTable({ events, loading, failed }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
+
     return events.filter((e) => {
-      if (category !== 'all' && e.category !== category) return false
-      if (!q) return true
-      return [e.id, e.category, e.bin, e.confidence ?? '', formatDate(e.sortedAt), 'simulated']
+      if (category !== 'all' && e.category !== category) {
+        return false
+      }
+
+      if (!q) {
+        return true
+      }
+
+      return [
+        e.id,
+        e.category,
+        e.confidence ?? '',
+        formatDate(e.sortedAt),
+        'recorded',
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q)
@@ -262,10 +382,15 @@ function ActivityTable({ events, loading, failed }) {
   const visible = filtered.slice(0, TABLE_LIMIT)
 
   let emptyText = null
+
   if (!loading && visible.length === 0) {
-    if (failed && events.length === 0) emptyText = 'Sorting history is unavailable. Check that the backend is running.'
-    else if (events.length === 0) emptyText = 'No sorting events have been recorded yet.'
-    else emptyText = 'No events match the current search or filter.'
+    if (failed && events.length === 0) {
+      emptyText = 'Sorting history is unavailable. Check the backend.'
+    } else if (events.length === 0) {
+      emptyText = 'No sorting events have been recorded yet.'
+    } else {
+      emptyText = 'No events match the current search or filter.'
+    }
   }
 
   return (
@@ -273,11 +398,15 @@ function ActivityTable({ events, loading, failed }) {
       <div className="panel-head">
         <div>
           <h2 className="panel-title">Sorting Activity</h2>
-          <p className="panel-sub">Recorded sorting events, latest first. Destination bins are derived from category.</p>
+          <p className="panel-sub">
+            Recorded sorting events, latest first.
+          </p>
         </div>
+
         <div className="toolbar">
           <label className="search">
             <Icon name="search" size={15} />
+
             <input
               type="search"
               placeholder="Search events"
@@ -286,14 +415,24 @@ function ActivityTable({ events, loading, failed }) {
               aria-label="Search sorting events"
             />
           </label>
-          <select className="select" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by category">
+
+          <select
+            className="select"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            aria-label="Filter by category"
+          >
             <option value="all">All categories</option>
+
             {CATEGORIES.map((c) => (
-              <option key={c.name} value={c.name}>{c.name}</option>
+              <option key={c.name} value={c.name}>
+                {c.name}
+              </option>
             ))}
           </select>
         </div>
       </div>
+
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -301,34 +440,52 @@ function ActivityTable({ events, loading, failed }) {
               <th>Event ID</th>
               <th>Category</th>
               <th>AI Confidence</th>
-              <th>Destination Bin</th>
-              <th>Sorting Status</th>
+              <th>Destination</th>
+              <th>Record Status</th>
               <th>Timestamp</th>
             </tr>
           </thead>
+
           <tbody>
             {loading
               ? Array.from({ length: 5 }, (_, i) => (
                   <tr key={`sk-${i}`}>
                     {Array.from({ length: 6 }, (_, j) => (
-                      <td key={j}><span className="skeleton skeleton-line" /></td>
+                      <td key={j}>
+                        <span className="skeleton skeleton-line" />
+                      </td>
                     ))}
                   </tr>
                 ))
               : visible.map((e) => (
                   <tr key={e.key}>
                     <td className="mono">#{e.id}</td>
-                    <td><span className="cat-badge">{e.category}</span></td>
-                    <td><ConfidenceBadge value={e.confidence} /></td>
-                    <td className="mono">{e.bin}</td>
-                    <td><span className="status-badge">SIMULATED</span></td>
-                    <td className="muted nowrap">{formatDate(e.sortedAt)}</td>
+
+                    <td>
+                      <span className="cat-badge">{e.category}</span>
+                    </td>
+
+                    <td>
+                      <ConfidenceBadge value={e.confidence} />
+                    </td>
+
+                    <td className="mono">Not assigned</td>
+
+                    <td>
+                      <span className="status-badge">RECORDED</span>
+                    </td>
+
+                    <td className="muted nowrap">
+                      {formatDate(e.sortedAt)}
+                    </td>
                   </tr>
                 ))}
           </tbody>
         </table>
+
         {emptyText && <div className="empty">{emptyText}</div>}
       </div>
+
       {!loading && filtered.length > 0 && (
         <div className="table-foot">
           Showing {visible.length} of {filtered.length} events
@@ -338,19 +495,27 @@ function ActivityTable({ events, loading, failed }) {
   )
 }
 
-/* ---------- AI detection ---------- */
+/* ---------- AI Detection ---------- */
 
 function DetectionPanel({ latest, total, loading }) {
-  const conf = latest && latest.confidence !== null ? Math.max(0, Math.min(100, latest.confidence)) : null
+  const conf =
+    latest && latest.confidence !== null
+      ? Math.max(0, Math.min(100, latest.confidence))
+      : null
+
   const C = 2 * Math.PI * 36
+
   return (
     <section className="panel" id="detection">
       <div className="panel-head">
         <div>
           <h2 className="panel-title">AI Detection</h2>
-          <p className="panel-sub">Latest classification from recorded sorting history.</p>
+          <p className="panel-sub">
+            Latest classification from recorded sorting history.
+          </p>
         </div>
       </div>
+
       {loading ? (
         <div className="skeleton skeleton-block" />
       ) : !latest ? (
@@ -359,8 +524,14 @@ function DetectionPanel({ latest, total, loading }) {
         <>
           <div className="detect">
             <div className="ring">
-              <svg viewBox="0 0 84 84" width="96" height="96" aria-hidden="true">
+              <svg
+                viewBox="0 0 84 84"
+                width="96"
+                height="96"
+                aria-hidden="true"
+              >
                 <circle cx="42" cy="42" r="36" className="ring-bg" />
+
                 <circle
                   cx="42"
                   cy="42"
@@ -370,32 +541,65 @@ function DetectionPanel({ latest, total, loading }) {
                   transform="rotate(-90 42 42)"
                 />
               </svg>
-              <span className="ring-text">{conf === null ? '—' : `${conf.toFixed(1)}%`}</span>
+
+              <span className="ring-text">
+                {conf === null ? '—' : `${conf.toFixed(1)}%`}
+              </span>
             </div>
+
             <dl className="detect-meta">
-              <div><dt>Latest category</dt><dd>{latest.category}</dd></div>
-              <div><dt>Detected at</dt><dd>{formatDate(latest.sortedAt)}</dd></div>
-              <div><dt>Recorded detections</dt><dd>{total}</dd></div>
+              <div>
+                <dt>Latest category</dt>
+                <dd>{latest.category}</dd>
+              </div>
+
+              <div>
+                <dt>Detected at</dt>
+                <dd>{formatDate(latest.sortedAt)}</dd>
+              </div>
+
+              <div>
+                <dt>Recorded detections</dt>
+                <dd>{total}</dd>
+              </div>
             </dl>
           </div>
+
           <div className="stage-list">
             <div className="stage">
               <span className="stage-tag">Prediction</span>
-              <span>Model scored <strong>{latest.category}</strong>{conf !== null && <> at {conf.toFixed(1)}% confidence</>}.</span>
+
+              <span>
+                Model scored <strong>{latest.category}</strong>
+                {conf !== null && (
+                  <> at {conf.toFixed(1)}% confidence</>
+                )}.
+              </span>
             </div>
+
             <div className="stage">
-              <span className="stage-tag stage-tag--confirmed">Recorded event</span>
-              <span>Sorting event stored, routed to <strong>{latest.bin}</strong> (simulated).</span>
+              <span className="stage-tag stage-tag--confirmed">
+                Database record
+              </span>
+
+              <span>
+                The event was stored in the backend database.
+                Physical sorting confirmation is not yet connected.
+              </span>
             </div>
           </div>
         </>
       )}
-      <p className="note">Derived from stored sorting events. The backend does not provide live camera frames or real-time predictions.</p>
+
+      <p className="note">
+        Derived from stored sorting events. This dashboard does not provide
+        live camera frames or real-time predictions.
+      </p>
     </section>
   )
 }
 
-/* ---------- System status ---------- */
+/* ---------- System Status ---------- */
 
 function StatusPanel({ connection, inventoryOk, historyOk }) {
   const backend = {
@@ -404,26 +608,47 @@ function StatusPanel({ connection, inventoryOk, historyOk }) {
     unknown: ['Unverified', 'warn'],
     checking: ['Checking…', 'idle'],
   }[connection]
+
   const dbOk = inventoryOk && historyOk
+
   const rows = [
-    { name: 'Flask backend', detail: '/api/status', value: backend[0], tone: backend[1] },
     {
-      name: 'SQLite database',
-      detail: dbOk ? 'Inferred from successful data reads' : 'No direct health check',
-      value: dbOk ? 'Available' : 'Unknown',
+      name: 'Flask backend',
+      detail: '/api/status',
+      value: backend[0],
+      tone: backend[1],
+    },
+    {
+      name: 'PostgreSQL database',
+      detail: 'Inferred from successful data reads',
+      value: dbOk ? 'Available' : 'Unverified',
       tone: dbOk ? 'ok' : 'idle',
     },
-    { name: 'AI model', detail: 'No model health endpoint', value: 'Status unavailable', tone: 'idle' },
-    { name: 'Sorting mechanism', detail: 'No physical actuation', value: 'Simulated', tone: 'warn' },
+    {
+      name: 'AI model',
+      detail: 'Runs on the local Windows hardware client',
+      value: 'Local deployment',
+      tone: 'warn',
+    },
+    {
+      name: 'Sorting hardware',
+      detail: 'Hardware telemetry not yet connected',
+      value: 'Unverified',
+      tone: 'idle',
+    },
   ]
+
   return (
     <section className="panel" id="system">
       <div className="panel-head">
         <div>
           <h2 className="panel-title">System Status</h2>
-          <p className="panel-sub">Only verifiable states are reported as confirmed.</p>
+          <p className="panel-sub">
+            Only verifiable states are reported as confirmed.
+          </p>
         </div>
       </div>
+
       <ul className="status-list">
         {rows.map((r) => (
           <li className="status-row" key={r.name}>
@@ -431,7 +656,10 @@ function StatusPanel({ connection, inventoryOk, historyOk }) {
               <div className="status-name">{r.name}</div>
               <div className="status-detail">{r.detail}</div>
             </div>
-            <span className={`pill pill--${r.tone}`}>{r.value}</span>
+
+            <span className={`pill pill--${r.tone}`}>
+              {r.value}
+            </span>
           </li>
         ))}
       </ul>
@@ -439,153 +667,405 @@ function StatusPanel({ connection, inventoryOk, historyOk }) {
   )
 }
 
-/* ---------- App ---------- */
+/* ---------- Main Application ---------- */
 
 export default function App() {
   const [inventory, setInventory] = useState([])
   const [history, setHistory] = useState([])
+
   const [connection, setConnection] = useState('checking')
-  const [errors, setErrors] = useState({ inventory: false, history: false, status: false })
+
+  const [errors, setErrors] = useState({
+    inventory: false,
+    history: false,
+    status: false,
+  })
+
   const [loaded, setLoaded] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [updated, setUpdated] = useState(null)
+
   const [active, setActive] = useState('overview')
+
   const [theme, setTheme] = useState(() => {
     try {
       const saved = localStorage.getItem('ewi-theme')
-      if (saved === 'light' || saved === 'dark') return saved
+
+      if (saved === 'light' || saved === 'dark') {
+        return saved
+      }
     } catch {
-      /* storage unavailable */
+      // Storage unavailable.
     }
+
     return 'light'
   })
+
   const inFlight = useRef(false)
   const mounted = useRef(true)
 
-  const load = useCallback(async (manual = false) => {
-    if (inFlight.current) return
-    inFlight.current = true
-    if (manual) setRefreshing(true)
-    const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS)
-    const [st, inv, his] = await Promise.allSettled([
-      fetchJson('/api/status', ctrl.signal),
-      fetchJson('/api/inventory', ctrl.signal),
-      fetchJson('/api/history', ctrl.signal),
-    ])
-    clearTimeout(timer)
-    inFlight.current = false
-    if (!mounted.current) return
+  /* ---------- Load backend data ---------- */
 
-    const invOk = inv.status === 'fulfilled' && Array.isArray(inv.value)
-    const hisOk = his.status === 'fulfilled' && Array.isArray(his.value)
-    if (st.status === 'fulfilled') setConnection(st.value?.server === 'online' ? 'online' : 'unknown')
-    else setConnection('offline')
-    if (invOk) setInventory(inv.value)
-    if (hisOk) setHistory(his.value)
-    setErrors({ status: st.status !== 'fulfilled', inventory: !invOk, history: !hisOk })
-    if (st.status === 'fulfilled' || invOk || hisOk) setUpdated(new Date())
-    setLoaded(true)
-    setRefreshing(false)
+  const load = useCallback(async (manual = false) => {
+    if (inFlight.current) {
+      return
+    }
+
+    inFlight.current = true
+
+    if (manual) {
+      setRefreshing(true)
+    }
+
+    const ctrl = new AbortController()
+
+    const timer = setTimeout(
+      () => ctrl.abort(),
+      REQUEST_TIMEOUT_MS
+    )
+
+    try {
+      const [st, inv, his] = await Promise.allSettled([
+        fetchJson('/api/status', ctrl.signal),
+        fetchJson('/api/inventory', ctrl.signal),
+        fetchJson('/api/history', ctrl.signal),
+      ])
+
+      if (!mounted.current) {
+        return
+      }
+
+      const invOk =
+        inv.status === 'fulfilled' &&
+        Array.isArray(inv.value)
+
+      const hisOk =
+        his.status === 'fulfilled' &&
+        Array.isArray(his.value)
+
+      if (st.status === 'fulfilled') {
+        setConnection(
+          st.value?.server === 'online'
+            ? 'online'
+            : 'unknown'
+        )
+      } else {
+        setConnection('offline')
+      }
+
+      if (invOk) {
+        setInventory(inv.value)
+      }
+
+      if (hisOk) {
+        setHistory(his.value)
+      }
+
+      setErrors({
+        status: st.status !== 'fulfilled',
+        inventory: !invOk,
+        history: !hisOk,
+      })
+
+      if (
+        st.status === 'fulfilled' ||
+        invOk ||
+        hisOk
+      ) {
+        setUpdated(new Date())
+      }
+
+      setLoaded(true)
+    } catch (error) {
+      console.error('Dashboard refresh failed:', error)
+
+      if (mounted.current) {
+        setConnection('offline')
+        setErrors({
+          status: true,
+          inventory: true,
+          history: true,
+        })
+        setLoaded(true)
+      }
+    } finally {
+      clearTimeout(timer)
+      inFlight.current = false
+
+      if (mounted.current) {
+        setRefreshing(false)
+      }
+    }
   }, [])
 
+  /* ---------- Theme ---------- */
+
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
+    document.documentElement.setAttribute(
+      'data-theme',
+      theme
+    )
+
     try {
       localStorage.setItem('ewi-theme', theme)
     } catch {
-      /* storage unavailable */
+      // Storage unavailable.
     }
   }, [theme])
 
+  /* ---------- Initial load and polling ---------- */
+
   useEffect(() => {
     mounted.current = true
+
     load()
-    const id = setInterval(() => load(), REFRESH_MS)
+
+    const id = setInterval(
+      () => load(),
+      REFRESH_MS
+    )
+
     return () => {
       mounted.current = false
       clearInterval(id)
     }
   }, [load])
 
+  /* ---------- Inventory calculations ---------- */
+
   const inventoryRows = useMemo(() => {
     const qty = {}
+
     inventory.forEach((item) => {
-      const key = String(item?.category ?? '').toLowerCase()
-      if (CATEGORY_BY_KEY[key]) qty[key] = (qty[key] || 0) + Math.max(0, toNumber(item.quantity))
+      const key = String(
+        item?.category ?? ''
+      ).toLowerCase()
+
+      if (CATEGORY_BY_KEY[key]) {
+        qty[key] =
+          (qty[key] || 0) +
+          Math.max(0, toNumber(item.quantity))
+      }
     })
-    return CATEGORIES.map((c) => ({ ...c, quantity: qty[c.name.toLowerCase()] || 0 }))
+
+    return CATEGORIES.map((c) => ({
+      ...c,
+      quantity:
+        qty[c.name.toLowerCase()] || 0,
+    }))
   }, [inventory])
 
-  const totalItems = useMemo(() => inventoryRows.reduce((s, r) => s + r.quantity, 0), [inventoryRows])
-  const maxQty = useMemo(() => Math.max(0, ...inventoryRows.map((r) => r.quantity)), [inventoryRows])
-  const activeCategories = inventoryRows.filter((r) => r.quantity > 0).length
+  const totalItems = useMemo(
+    () =>
+      inventoryRows.reduce(
+        (sum, row) => sum + row.quantity,
+        0
+      ),
+    [inventoryRows]
+  )
+
+  const maxQty = useMemo(
+    () =>
+      Math.max(
+        0,
+        ...inventoryRows.map((r) => r.quantity)
+      ),
+    [inventoryRows]
+  )
+
+  const activeCategories = inventoryRows.filter(
+    (r) => r.quantity > 0
+  ).length
+
+  /* ---------- Sorting history calculations ---------- */
 
   const events = useMemo(() => {
     return history
-      .filter((h) => h && typeof h === 'object')
+      .filter(
+        (h) => h && typeof h === 'object'
+      )
       .map((h, i) => {
-        const meta = CATEGORY_BY_KEY[String(h.category ?? '').toLowerCase()]
-        const conf = h.confidence === null || h.confidence === undefined || h.confidence === '' ? NaN : Number(h.confidence)
+        const meta =
+          CATEGORY_BY_KEY[
+            String(h.category ?? '').toLowerCase()
+          ]
+
+        const conf =
+          h.confidence === null ||
+          h.confidence === undefined ||
+          h.confidence === ''
+            ? NaN
+            : Number(h.confidence)
+
         return {
           key: `${h.id ?? 'x'}-${i}`,
           id: h.id ?? '—',
-          sortKey: Number.isFinite(Number(h.id)) ? Number(h.id) : -1,
-          category: meta ? meta.name : String(h.category ?? 'Unknown'),
-          confidence: Number.isFinite(conf) ? conf : null,
-          bin: meta ? meta.bin : '—',
+          sortKey: Number.isFinite(Number(h.id))
+            ? Number(h.id)
+            : -1,
+          category: meta
+            ? meta.name
+            : String(h.category ?? 'Unknown'),
+          confidence: Number.isFinite(conf)
+            ? conf
+            : null,
+          bin: meta ? meta.bin : 'Not assigned',
           sortedAt: h.sorted_at,
         }
       })
-      .sort((a, b) => b.sortKey - a.sortKey || (parseDate(b.sortedAt)?.getTime() ?? 0) - (parseDate(a.sortedAt)?.getTime() ?? 0))
+      .sort(
+        (a, b) =>
+          b.sortKey - a.sortKey ||
+          (
+            parseDate(b.sortedAt)?.getTime() ?? 0
+          ) -
+          (
+            parseDate(a.sortedAt)?.getTime() ?? 0
+          )
+      )
   }, [history])
 
   const avgConfidence = useMemo(() => {
-    const vals = events.map((e) => e.confidence).filter((c) => c !== null)
-    return vals.length ? vals.reduce((s, c) => s + c, 0) / vals.length : null
+    const vals = events
+      .map((e) => e.confidence)
+      .filter((c) => c !== null)
+
+    return vals.length
+      ? vals.reduce((sum, c) => sum + c, 0) /
+          vals.length
+      : null
   }, [events])
 
-  const failedSources = Object.entries(errors).filter(([, v]) => v).map(([k]) => k)
+  const failedSources = Object.entries(errors)
+    .filter(([, value]) => value)
+    .map(([key]) => key)
+
   const loading = !loaded
+
+  /* ---------- Render ---------- */
 
   return (
     <div className="app">
-      <Sidebar active={active} onSelect={setActive} />
+      <Sidebar
+        active={active}
+        onSelect={setActive}
+      />
+
       <div className="main">
-        <Header connection={connection} updated={updated} refreshing={refreshing} onRefresh={() => load(true)}
+        <Header
+          connection={connection}
+          updated={updated}
+          refreshing={refreshing}
+          onRefresh={() => load(true)}
           theme={theme}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onToggleTheme={() =>
+            setTheme((t) =>
+              t === 'dark' ? 'light' : 'dark'
+            )
+          }
         />
+
         <main className="content" id="overview">
+
           {loaded && failedSources.length > 0 && (
             <div className="banner" role="alert">
-              <strong>Some data could not be loaded</strong>
+              <strong>
+                Some data could not be loaded
+              </strong>
+
               <span>
-                Unavailable: {failedSources.join(', ')}. Showing the last successful data. Retrying every {REFRESH_MS / 1000}s.
+                Unavailable: {failedSources.join(', ')}.
+                Showing the last successful data.
+                Retrying every {REFRESH_MS / 1000}s.
               </span>
             </div>
           )}
 
-          <section className="kpi-grid" aria-label="Key metrics">
-            <KpiCard icon="inventory" label="Total Items Processed" value={totalItems} desc="Sum of current inventory quantities" loading={loading} />
-            <KpiCard icon="layers" label="Active Categories" value={`${activeCategories} / ${CATEGORIES.length}`} desc="Categories with stock above zero" loading={loading} />
-            <KpiCard icon="activity" label="Sorting Events" value={events.length} desc="Entries in sorting history" loading={loading} />
+          {/* KPI cards */}
+
+          <section
+            className="kpi-grid"
+            aria-label="Key metrics"
+          >
+            <KpiCard
+              icon="inventory"
+              label="Total Items Processed"
+              value={totalItems}
+              desc="Sum of current inventory quantities"
+              loading={loading}
+            />
+
+            <KpiCard
+              icon="layers"
+              label="Active Categories"
+              value={`${activeCategories} / ${CATEGORIES.length}`}
+              desc="Categories with stock above zero"
+              loading={loading}
+            />
+
+            <KpiCard
+              icon="activity"
+              label="Sorting Events"
+              value={events.length}
+              desc="Entries in sorting history"
+              loading={loading}
+            />
+
             <KpiCard
               icon="target"
               label="Average AI Confidence"
-              value={avgConfidence === null ? '—' : `${avgConfidence.toFixed(1)}%`}
-              desc={avgConfidence === null ? 'No events to average yet' : 'Mean across recorded events'}
+              value={
+                avgConfidence === null
+                  ? '—'
+                  : `${avgConfidence.toFixed(1)}%`
+              }
+              desc={
+                avgConfidence === null
+                  ? 'No events to average yet'
+                  : 'Mean across recorded events'
+              }
               loading={loading}
             />
           </section>
 
-          <InventorySection rows={inventoryRows} total={totalItems} max={maxQty} loading={loading} failed={errors.inventory} />
-          <ActivityTable events={events} loading={loading} failed={errors.history} />
+          {/* Inventory */}
+
+          <InventorySection
+            rows={inventoryRows}
+            total={totalItems}
+            max={maxQty}
+            loading={loading}
+            failed={errors.inventory}
+          />
+
+          {/* Activity */}
+
+          <ActivityTable
+            events={events}
+            loading={loading}
+            failed={errors.history}
+          />
+
+          {/* Detection and system status */}
 
           <div className="split">
-            <DetectionPanel latest={events[0]} total={events.length} loading={loading} />
-            <StatusPanel connection={connection} inventoryOk={loaded && !errors.inventory} historyOk={loaded && !errors.history} />
+            <DetectionPanel
+              latest={events[0]}
+              total={events.length}
+              loading={loading}
+            />
+
+            <StatusPanel
+              connection={connection}
+              inventoryOk={
+                loaded && !errors.inventory
+              }
+              historyOk={
+                loaded && !errors.history
+              }
+            />
           </div>
+
         </main>
       </div>
     </div>

@@ -1,17 +1,37 @@
+import os
+import hmac
+
 from flask import Flask, jsonify, request
 from flask_cors import CORS
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sorting import sort_item as simulate_sort
 from database import get_connection, initialize_database
 
+
 app = Flask(__name__)
-CORS(app)
+
+# CORS configuration
+allowed_origins = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:5173"
+).split(",")
+
+CORS(
+    app,
+    resources={
+        r"/api/*": {
+            "origins": [origin.strip() for origin in allowed_origins]
+        }
+    }
+)
 
 CATEGORIES = [
     "Battery", "Cable", "Keyboard",
     "Laptop", "Mobile", "Mouse", "PCB"
 ]
+
+# Optional API key for hardware-agent requests
+DEVICE_API_KEY = os.getenv("DEVICE_API_KEY")
 
 initialize_database()
 
@@ -28,7 +48,7 @@ def home():
 def status():
     return jsonify({
         "server": "online",
-        "timestamp": datetime.now().isoformat()
+        "timestamp": datetime.now(timezone.utc).isoformat()
     })
 
 
@@ -36,17 +56,27 @@ def status():
 def inventory():
     connection = get_connection()
 
-    rows = connection.execute(
-        "SELECT * FROM inventory ORDER BY category"
-    ).fetchall()
+    try:
+        rows = connection.execute(
+            "SELECT * FROM inventory ORDER BY category"
+        ).fetchall()
 
-    connection.close()
+        return jsonify([dict(row) for row in rows])
 
-    return jsonify([dict(row) for row in rows])
+    finally:
+        connection.close()
 
 
 @app.route("/api/sort", methods=["POST"])
 def sort_item():
+
+    # Verify hardware-agent API key when configured
+    if DEVICE_API_KEY:
+        provided_key = request.headers.get("X-API-Key", "")
+
+        if not hmac.compare_digest(provided_key, DEVICE_API_KEY):
+            return jsonify({"error": "Unauthorized"}), 401
+
     data = request.get_json(silent=True) or {}
 
     category = data.get("category")
@@ -63,35 +93,32 @@ def sort_item():
     if not 0 <= confidence <= 100:
         return jsonify({"error": "Invalid confidence"}), 400
 
-    sorting_result = simulate_sort(category)
-
-    if not sorting_result["success"]:
-        return jsonify(sorting_result), 400
-
     connection = get_connection()
 
-    connection.execute("""
-        INSERT INTO inventory (category, quantity)
-        VALUES (?, 1)
-        ON CONFLICT(category)
-        DO UPDATE SET
-            quantity = quantity + 1,
-            updated_at = CURRENT_TIMESTAMP
-    """, (category,))
+    try:
+        connection.execute("""
+            INSERT INTO inventory (category, quantity)
+            VALUES (?, 1)
+            ON CONFLICT(category)
+            DO UPDATE SET
+                quantity = quantity + 1,
+                updated_at = CURRENT_TIMESTAMP
+        """, (category,))
 
-    connection.execute("""
-        INSERT INTO sorting_history (category, confidence)
-        VALUES (?, ?)
-    """, (category, confidence))
+        connection.execute("""
+            INSERT INTO sorting_history (category, confidence)
+            VALUES (?, ?)
+        """, (category, confidence))
 
-    connection.commit()
-    connection.close()
+        connection.commit()
+
+    finally:
+        connection.close()
 
     return jsonify({
         "message": "Sorting event recorded",
         "category": category,
-        "confidence": confidence,
-        "sorting": sorting_result
+        "confidence": confidence
     }), 201
 
 
@@ -99,15 +126,21 @@ def sort_item():
 def history():
     connection = get_connection()
 
-    rows = connection.execute("""
-        SELECT * FROM sorting_history
-        ORDER BY sorted_at DESC
-    """).fetchall()
+    try:
+        rows = connection.execute("""
+            SELECT * FROM sorting_history
+            ORDER BY sorted_at DESC
+        """).fetchall()
 
-    connection.close()
+        return jsonify([dict(row) for row in rows])
 
-    return jsonify([dict(row) for row in rows])
+    finally:
+        connection.close()
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5001, debug=True)
+    app.run(
+        host="0.0.0.0",
+        port=5001,
+        debug=True
+    )
